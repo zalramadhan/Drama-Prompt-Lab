@@ -1,0 +1,6 @@
+{
+  "name": "Dramatik Studio",
+  "description": "Web app pembuat naskah, aset karakter/lokasi, dan prompt video drama pendek Indonesia & China siap pakai untuk Google Flow dan AI video.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
