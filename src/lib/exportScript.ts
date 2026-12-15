@@ -1,6 +1,8 @@
 import {
   CulturalStyle,
   DramaProject,
+  PovAudioMode,
+  PovCategory,
   StoryIdea,
 } from '../types/drama';
 
@@ -17,6 +19,32 @@ export function formatCulturalStyleLabel(style: CulturalStyle): string {
   }
 }
 
+export function formatPovCategoryLabel(category: PovCategory): string {
+  switch (category) {
+    case 'daily-aesthetic':
+      return 'Keseharian & Estetika Sinematik';
+    case 'history-fantasy-profession':
+      return 'Sejarah, Fantasi & Profesi';
+    case 'mixed-pov':
+      return 'Campuran POV Kreatif';
+    default:
+      return category;
+  }
+}
+
+export function formatPovAudioLabel(audioMode: PovAudioMode): string {
+  switch (audioMode) {
+    case 'dialogue':
+      return 'Dialog Lawan Bicara';
+    case 'inner-monologue':
+      return 'Monolog Batin';
+    case 'silent-sfx':
+      return 'Tanpa Dialog (Visual & SFX)';
+    default:
+      return audioMode;
+  }
+}
+
 export function formatTimecode(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -28,7 +56,7 @@ export function toSafeFilenameSlug(title: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/gi, '_')
     .replace(/^_+|_+$/g, '');
-  return cleaned || 'naskah_drama';
+  return cleaned || 'naskah_studio';
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {
@@ -78,13 +106,20 @@ export function buildFullScriptMarkdown(
   project: DramaProject,
   selectedIdea: StoryIdea | null
 ): string {
+  const isPov = project.projectMode === 'pov';
   const lines: string[] = [];
   const charMap = new Map(project.characters.map((c) => [c.id, c.name]));
   const locMap = new Map(project.locations.map((l) => [l.id, l.name]));
 
-  lines.push(`# ${project.title || 'Naskah Drama Pendek'}`);
+  lines.push(`# ${project.title || (isPov ? 'Naskah Video POV' : 'Naskah Drama Pendek')}`);
   lines.push('');
-  lines.push(`- **Gaya Cerita:** ${formatCulturalStyleLabel(project.culturalStyle)}`);
+  lines.push(`- **Mode Produksi:** ${isPov ? 'Video POV (Sudut Pandang Orang Pertama)' : 'Drama Pendek'}`);
+  if (isPov) {
+    lines.push(`- **Kategori POV:** ${formatPovCategoryLabel(project.povCategory)}`);
+    lines.push(`- **Pengaturan Suara:** ${formatPovAudioLabel(project.povAudioMode)}`);
+  } else {
+    lines.push(`- **Gaya Cerita:** ${formatCulturalStyleLabel(project.culturalStyle)}`);
+  }
   lines.push(`- **Total Durasi:** ${project.totalDurationSec} detik`);
   lines.push(`- **Durasi per Scene:** ${project.sceneDurationSec} detik`);
   lines.push(`- **Rasio Video:** ${project.aspectRatio}`);
@@ -92,18 +127,20 @@ export function buildFullScriptMarkdown(
   lines.push('');
 
   if (selectedIdea) {
-    lines.push('## Ringkasan Cerita');
+    lines.push('## Ringkasan Konsep');
     lines.push('');
     lines.push(`- **Subgenre:** ${selectedIdea.subgenre} (${selectedIdea.culturalTag})`);
     lines.push(`- **Hook Pembuka:** ${selectedIdea.hook}`);
     lines.push(`- **Ringkasan:** ${selectedIdea.summary}`);
-    lines.push(`- **Plot Twist:** ${selectedIdea.plotTwist}`);
-    lines.push(`- **Nuansa Ending:** ${selectedIdea.endingMood}`);
+    lines.push(`- **Klimaks / Twist:** ${selectedIdea.plotTwist}`);
+    lines.push(`- **Nuansa Akhir:** ${selectedIdea.endingMood}`);
     lines.push('');
   }
 
   if (project.characters.length > 0) {
-    lines.push(`## Daftar Karakter (${project.characters.length})`);
+    lines.push(
+      `## ${isPov ? 'Daftar Lawan Main di Depan Kamera' : 'Daftar Karakter'} (${project.characters.length})`
+    );
     lines.push('');
     project.characters.forEach((char, idx) => {
       lines.push(`### ${idx + 1}. ${char.name} (${char.role})`);
@@ -111,7 +148,7 @@ export function buildFullScriptMarkdown(
       lines.push(`- **Wajah & Fisik:** ${char.ageAndAppearance}`);
       lines.push(`- **Pakaian Konsisten:** ${char.outfitConsistency}`);
       if (char.visualPrompt?.trim()) {
-        lines.push(`- **Prompt Karakter:** ${char.visualPrompt.trim()}`);
+        lines.push(`- **Prompt Referensi:** ${char.visualPrompt.trim()}`);
       }
       lines.push('');
     });
@@ -134,6 +171,14 @@ export function buildFullScriptMarkdown(
   lines.push(`## Alur & Naskah Lengkap per Scene (${project.scenes.length} Scene)`);
   lines.push('');
 
+  const audioFieldLabel = !isPov
+    ? 'Dialog (Bahasa Indonesia)'
+    : project.povAudioMode === 'inner-monologue'
+    ? 'Monolog Batin (Bahasa Indonesia)'
+    : project.povAudioMode === 'silent-sfx'
+    ? 'Catatan Suara (Tanpa Dialog)'
+    : 'Dialog Lawan Bicara (Bahasa Indonesia)';
+
   project.scenes.forEach((scene) => {
     const sceneLabel = `Scene ${String(scene.sceneNumber).padStart(2, '0')}`;
     const timeRange = `${formatTimecode(scene.startSec)} – ${formatTimecode(scene.endSec)}`;
@@ -141,14 +186,16 @@ export function buildFullScriptMarkdown(
     const charNames =
       scene.characterIds.length > 0
         ? scene.characterIds.map((id) => charMap.get(id) || id).join(', ')
+        : isPov
+        ? 'Solo POV (Tanpa Lawan Main)'
         : '-';
 
     lines.push(`### ${sceneLabel} (${timeRange}) — ${scene.beatType}`);
     lines.push('');
     lines.push(`- **Lokasi:** ${locName}`);
-    lines.push(`- **Karakter:** ${charNames}`);
-    lines.push(`- **Aksi & Visual:** ${scene.actionSummary}`);
-    lines.push(`- **Dialog (Bahasa Indonesia):** "${scene.dialogueIndo}"`);
+    lines.push(`- **${isPov ? 'Lawan Main' : 'Karakter'}:** ${charNames}`);
+    lines.push(`- **${isPov ? 'Aksi POV & Visual' : 'Aksi & Visual'}:** ${scene.actionSummary}`);
+    lines.push(`- **${audioFieldLabel}:** "${scene.dialogueIndo}"`);
     lines.push(`- **Kamera:** ${scene.cameraDirection}`);
     lines.push(`- **SFX & Musik:** ${scene.sfxAndMusic}`);
     if (scene.videoPrompt?.trim()) {
@@ -164,39 +211,52 @@ export function buildFullScriptTxt(
   project: DramaProject,
   selectedIdea: StoryIdea | null
 ): string {
+  const isPov = project.projectMode === 'pov';
   const lines: string[] = [];
   const charMap = new Map(project.characters.map((c) => [c.id, c.name]));
   const locMap = new Map(project.locations.map((l) => [l.id, l.name]));
 
-  lines.push('DRAMATIK STUDIO — NASKAH DRAMA LENGKAP');
+  lines.push(
+    isPov
+      ? 'DRAMATIK STUDIO — NASKAH VIDEO POV LENGKAP'
+      : 'DRAMATIK STUDIO — NASKAH DRAMA LENGKAP'
+  );
   lines.push('==================================================');
-  lines.push(`Judul          : ${project.title || 'Naskah Drama Pendek'}`);
-  lines.push(`Gaya Cerita    : ${formatCulturalStyleLabel(project.culturalStyle)}`);
+  lines.push(`Judul          : ${project.title || (isPov ? 'Naskah Video POV' : 'Naskah Drama Pendek')}`);
+  lines.push(`Mode Produksi  : ${isPov ? 'Video POV (Orang Pertama)' : 'Drama Pendek'}`);
+  if (isPov) {
+    lines.push(`Kategori POV   : ${formatPovCategoryLabel(project.povCategory)}`);
+    lines.push(`Mode Suara     : ${formatPovAudioLabel(project.povAudioMode)}`);
+  } else {
+    lines.push(`Gaya Cerita    : ${formatCulturalStyleLabel(project.culturalStyle)}`);
+  }
   lines.push(`Total Durasi   : ${project.totalDurationSec} detik (${project.scenes.length} scene)`);
   lines.push(`Durasi/Scene   : ${project.sceneDurationSec} detik`);
   lines.push(`Rasio Video    : ${project.aspectRatio}`);
   lines.push('');
 
   if (selectedIdea) {
-    lines.push('RINGKASAN CERITA');
+    lines.push('RINGKASAN KONSEP');
     lines.push('--------------------------------------------------');
     lines.push(`Subgenre       : ${selectedIdea.subgenre} (${selectedIdea.culturalTag})`);
     lines.push(`Hook Pembuka   : ${selectedIdea.hook}`);
     lines.push(`Ringkasan      : ${selectedIdea.summary}`);
-    lines.push(`Plot Twist     : ${selectedIdea.plotTwist}`);
-    lines.push(`Nuansa Ending  : ${selectedIdea.endingMood}`);
+    lines.push(`Klimaks/Twist  : ${selectedIdea.plotTwist}`);
+    lines.push(`Nuansa Akhir   : ${selectedIdea.endingMood}`);
     lines.push('');
   }
 
   if (project.characters.length > 0) {
-    lines.push(`DAFTAR KARAKTER (${project.characters.length})`);
+    lines.push(
+      `${isPov ? 'DAFTAR LAWAN MAIN' : 'DAFTAR KARAKTER'} (${project.characters.length})`
+    );
     lines.push('--------------------------------------------------');
     project.characters.forEach((char, idx) => {
       lines.push(`${idx + 1}. ${char.name} (${char.role})`);
       lines.push(`   Wajah & Fisik   : ${char.ageAndAppearance}`);
       lines.push(`   Pakaian         : ${char.outfitConsistency}`);
       if (char.visualPrompt?.trim()) {
-        lines.push(`   Prompt Karakter : ${char.visualPrompt.trim()}`);
+        lines.push(`   Prompt Ref      : ${char.visualPrompt.trim()}`);
       }
       lines.push('');
     });
@@ -219,6 +279,14 @@ export function buildFullScriptTxt(
   lines.push('==================================================');
   lines.push('');
 
+  const audioFieldLabel = !isPov
+    ? 'Dialog      '
+    : project.povAudioMode === 'inner-monologue'
+    ? 'Monolog     '
+    : project.povAudioMode === 'silent-sfx'
+    ? 'Audio/SFX   '
+    : 'Dialog      ';
+
   project.scenes.forEach((scene) => {
     const sceneLabel = `SCENE ${String(scene.sceneNumber).padStart(2, '0')}`;
     const timeRange = `${formatTimecode(scene.startSec)} - ${formatTimecode(scene.endSec)}`;
@@ -226,13 +294,15 @@ export function buildFullScriptTxt(
     const charNames =
       scene.characterIds.length > 0
         ? scene.characterIds.map((id) => charMap.get(id) || id).join(', ')
+        : isPov
+        ? 'Solo POV'
         : '-';
 
     lines.push(`[${sceneLabel} | ${timeRange} | ${scene.beatType}]`);
     lines.push(`Lokasi      : ${locName}`);
-    lines.push(`Karakter    : ${charNames}`);
+    lines.push(`${isPov ? 'Lawan Main  ' : 'Karakter    '}: ${charNames}`);
     lines.push(`Aksi/Visual : ${scene.actionSummary}`);
-    lines.push(`Dialog      : "${scene.dialogueIndo}"`);
+    lines.push(`${audioFieldLabel}: "${scene.dialogueIndo}"`);
     lines.push(`Kamera      : ${scene.cameraDirection}`);
     lines.push(`SFX & Musik : ${scene.sfxAndMusic}`);
     if (scene.videoPrompt?.trim()) {

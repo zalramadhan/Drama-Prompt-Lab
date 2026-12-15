@@ -14,6 +14,7 @@ import {
   CharacterSpec,
   DramaProject,
   LocationSpec,
+  PovAudioMode,
   SceneDurationSec,
   SceneSpec,
   StoryIdea,
@@ -24,6 +25,7 @@ import {
   buildFullScriptTxt,
   copyTextToClipboard,
   downloadTextFile,
+  formatPovAudioLabel,
   toSafeFilenameSlug,
 } from '../lib/exportScript';
 
@@ -41,6 +43,7 @@ interface Stage2ScriptProps {
   onChangeTotalDuration: (val: TotalDurationSec) => void;
   onChangeSceneDuration: (val: SceneDurationSec) => void;
   onChangeAspectRatio: (val: AspectRatio) => void;
+  onChangePovAudioMode: (val: PovAudioMode) => void;
   onGenerateScript: () => void;
   onUpdateDialogue: (sceneNumber: number, dialogueIndo: string) => void;
   onProceedToVisuals: () => void;
@@ -66,10 +69,12 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
   onChangeTotalDuration,
   onChangeSceneDuration,
   onChangeAspectRatio,
+  onChangePovAudioMode,
   onGenerateScript,
   onUpdateDialogue,
   onProceedToVisuals,
 }) => {
+  const isPov = project.projectMode === 'pov';
   const [copiedFormat, setCopiedFormat] = useState<'md' | 'txt' | null>(null);
   const expectedScenes = Math.max(4, Math.round(totalDurationSec / sceneDurationSec));
 
@@ -110,6 +115,14 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
     }
   };
 
+  const audioFieldLabel = !isPov
+    ? 'Dialog Bahasa Indonesia (Dapat Diedit)'
+    : project.povAudioMode === 'inner-monologue'
+    ? 'Monolog Batin Bahasa Indonesia (Dapat Diedit)'
+    : project.povAudioMode === 'silent-sfx'
+    ? 'Catatan Audio / Tanpa Dialog (Dapat Diedit)'
+    : 'Dialog Lawan Bicara Bahasa Indonesia (Dapat Diedit)';
+
   return (
     <section aria-labelledby="stage2-heading" className="space-y-8">
       {/* Selected Story & Duration Config */}
@@ -117,7 +130,9 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-medium text-[#FB7185]">
-              Tahap 02 · Alur Drama &amp; Naskah Bahasa Indonesia
+              {isPov
+                ? 'Tahap 02 · Naskah Video POV Orang Pertama'
+                : 'Tahap 02 · Alur Drama & Naskah Bahasa Indonesia'}
             </p>
             <h1
               id="stage2-heading"
@@ -125,6 +140,8 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
             >
               {selectedIdea
                 ? `#${String(selectedIdea.index).padStart(2, '0')} — ${selectedIdea.title}`
+                : isPov
+                ? 'Pilih Konsep POV di Tahap 01 Terlebih Dahulu'
                 : 'Pilih Cerita di Tahap 01 Terlebih Dahulu'}
             </h1>
             {selectedIdea && (
@@ -148,23 +165,27 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
             ) : scenes.length > 0 ? (
               <>
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span>Buat Ulang Naskah</span>
+                <span>{isPov ? 'Buat Ulang Naskah POV' : 'Buat Ulang Naskah'}</span>
               </>
             ) : (
               <>
                 <Film className="h-4 w-4" aria-hidden="true" />
-                <span>Buat Alur &amp; Naskah</span>
+                <span>{isPov ? 'Buat Naskah POV' : 'Buat Alur & Naskah'}</span>
               </>
             )}
           </button>
         </div>
 
         {/* Controls Grid */}
-        <div className="mt-6 grid gap-5 border-t border-[#27272A] pt-6 sm:grid-cols-3">
+        <div
+          className={`mt-6 grid gap-5 border-t border-[#27272A] pt-6 ${
+            isPov ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+          }`}
+        >
           {/* Total Duration */}
           <div className="space-y-2">
             <span className="block text-xs font-medium text-[#D4D4D8]">
-              Total Durasi Drama
+              {isPov ? 'Total Durasi Video POV' : 'Total Durasi Drama'}
             </span>
             <div className="flex items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] p-1">
               {([
@@ -221,7 +242,7 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
             </span>
             <div className="flex items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] p-1">
               {([
-                { val: '9:16', label: '9:16 Vertikal (Reels/TikTok)' },
+                { val: '9:16', label: '9:16 Vertikal' },
                 { val: '16:9', label: '16:9 Sinematik' },
               ] as const).map((opt) => (
                 <button
@@ -239,6 +260,35 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
               ))}
             </div>
           </div>
+
+          {/* POV Audio Mode Selector */}
+          {isPov && (
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-[#D4D4D8]">
+                Mode Suara POV
+              </span>
+              <div className="flex items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] p-1">
+                {([
+                  { val: 'dialogue', label: 'Dialog' },
+                  { val: 'inner-monologue', label: 'Monolog' },
+                  { val: 'silent-sfx', label: 'Tanpa Dialog' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.val}
+                    type="button"
+                    onClick={() => onChangePovAudioMode(opt.val)}
+                    className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      project.povAudioMode === opt.val
+                        ? 'bg-[#27272A] text-[#FAFAFA]'
+                        : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -270,11 +320,14 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
         <div className="rounded-xl border border-dashed border-[#27272A] bg-[#18181B]/50 px-6 py-14 text-center">
           <Clock className="mx-auto h-8 w-8 text-[#71717A]" aria-hidden="true" />
           <h2 className="mt-3 font-display text-base font-semibold text-[#FAFAFA]">
-            Siap Menyusun Naskah {totalDurationSec} Detik ({expectedScenes} Scene)
+            {isPov
+              ? `Siap Menyusun Naskah POV ${totalDurationSec} Detik (${expectedScenes} Scene)`
+              : `Siap Menyusun Naskah ${totalDurationSec} Detik (${expectedScenes} Scene)`}
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-[#A1A1AA]">
-            Klik tombol Buat Alur &amp; Naskah untuk memecah cerita menjadi scene berdurasi{' '}
-            {sceneDurationSec} detik lengkap dengan dialog Bahasa Indonesia, karakter, dan lokasi.
+            {isPov
+              ? `Klik tombol Buat Naskah POV untuk memecah skenario menjadi scene sudut pandang orang pertama berdurasi ${sceneDurationSec} detik (${formatPovAudioLabel(project.povAudioMode)}).`
+              : `Klik tombol Buat Alur & Naskah untuk memecah cerita menjadi scene berdurasi ${sceneDurationSec} detik lengkap dengan dialog Bahasa Indonesia, karakter, dan lokasi.`}
           </p>
         </div>
       )}
@@ -288,11 +341,19 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
                 {scenes.length} Scene Tersusun
               </span>
               <span aria-hidden="true">·</span>
-              <span>{characters.length} Karakter Terdeteksi</span>
+              <span>
+                {isPov
+                  ? characters.length > 0
+                    ? `${characters.length} Lawan Main`
+                    : 'Solo POV (Tanpa Lawan Main)'
+                  : `${characters.length} Karakter Terdeteksi`}
+              </span>
               <span aria-hidden="true">·</span>
               <span>{locations.length} Lokasi Unik</span>
               <span aria-hidden="true">·</span>
-              <span>Dialog 100% Bahasa Indonesia</span>
+              <span>
+                {isPov ? formatPovAudioLabel(project.povAudioMode) : 'Dialog 100% Bahasa Indonesia'}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -355,7 +416,11 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
                 onClick={onProceedToVisuals}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] whitespace-nowrap shrink-0"
               >
-                <span>Lanjut ke Tahap 03: Karakter &amp; Lokasi</span>
+                <span>
+                  {isPov
+                    ? 'Lanjut ke Tahap 03: Lawan Main & Lokasi'
+                    : 'Lanjut ke Tahap 03: Karakter & Lokasi'}
+                </span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
@@ -386,7 +451,10 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
                     {scene.characterIds.length > 0 && (
                       <>
                         <span aria-hidden="true"> · </span>
-                        <span>Karakter: {getCharNames(scene.characterIds)}</span>
+                        <span>
+                          {isPov ? 'Lawan Main: ' : 'Karakter: '}
+                          {getCharNames(scene.characterIds)}
+                        </span>
                       </>
                     )}
                   </div>
@@ -395,7 +463,9 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
                 <div className="mt-4 grid gap-4 lg:grid-cols-12">
                   <div className="lg:col-span-6 space-y-2.5 text-sm">
                     <div>
-                      <span className="text-xs font-medium text-[#A1A1AA]">Aksi &amp; Visual:</span>
+                      <span className="text-xs font-medium text-[#A1A1AA]">
+                        {isPov ? 'Aksi POV & Visual:' : 'Aksi & Visual:'}
+                      </span>
                       <p className="mt-1 leading-relaxed text-[#E4E4E7]">{scene.actionSummary}</p>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2 text-xs text-[#A1A1AA]">
@@ -415,7 +485,7 @@ export const Stage2Script: React.FC<Stage2ScriptProps> = ({
                       htmlFor={`dialogue-scene-${scene.sceneNumber}`}
                       className="block text-xs font-medium text-[#D4D4D8]"
                     >
-                      Dialog Bahasa Indonesia (Dapat Diedit)
+                      {audioFieldLabel}
                     </label>
                     <textarea
                       id={`dialogue-scene-${scene.sceneNumber}`}

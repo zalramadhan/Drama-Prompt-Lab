@@ -1,4 +1,9 @@
-import { DramaProject } from '../types/drama';
+import {
+  DramaProject,
+  PovAudioMode,
+  PovCategory,
+  ProjectMode,
+} from '../types/drama';
 
 const PROJECTS_KEY = 'dramatik_studio_projects_v1';
 const ACTIVE_PROJECT_KEY = 'dramatik_studio_active_id_v1';
@@ -13,11 +18,17 @@ export interface MediaAssetRecord {
   updatedAt: number;
 }
 
-export function createEmptyProject(title = 'Proyek Drama Baru'): DramaProject {
+export function createEmptyProject(
+  title?: string,
+  mode: ProjectMode = 'drama'
+): DramaProject {
   return {
     id: `proj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    title,
+    projectMode: mode,
+    title: title ?? (mode === 'pov' ? 'Proyek Video POV Baru' : 'Proyek Drama Baru'),
     culturalStyle: 'campuran',
+    povCategory: 'daily-aesthetic',
+    povAudioMode: 'dialogue',
     customPremise: '',
     activeStage: 1,
     ideas: [],
@@ -32,12 +43,27 @@ export function createEmptyProject(title = 'Proyek Drama Baru'): DramaProject {
   };
 }
 
+function normalizeProject(raw: Partial<DramaProject>): DramaProject {
+  const base = createEmptyProject(raw.title || 'Proyek Drama', raw.projectMode === 'pov' ? 'pov' : 'drama');
+  return {
+    ...base,
+    ...raw,
+    projectMode: raw.projectMode === 'pov' ? 'pov' : 'drama',
+    povCategory: (raw.povCategory as PovCategory) || 'daily-aesthetic',
+    povAudioMode: (raw.povAudioMode as PovAudioMode) || 'dialogue',
+    ideas: Array.isArray(raw.ideas) ? raw.ideas : [],
+    characters: Array.isArray(raw.characters) ? raw.characters : [],
+    locations: Array.isArray(raw.locations) ? raw.locations : [],
+    scenes: Array.isArray(raw.scenes) ? raw.scenes : [],
+  };
+}
+
 export function loadProjects(): DramaProject[] {
   try {
     const raw = localStorage.getItem(PROJECTS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(normalizeProject) : [];
   } catch {
     return [];
   }

@@ -1,15 +1,26 @@
 import React from 'react';
-import { ArrowRight, Check, Clapperboard, Loader2, RefreshCw } from 'lucide-react';
-import { CulturalStyle, StoryIdea } from '../types/drama';
+import { ArrowRight, Check, Clapperboard, Eye, Loader2, RefreshCw } from 'lucide-react';
+import {
+  CulturalStyle,
+  PovAudioMode,
+  PovCategory,
+  ProjectMode,
+  StoryIdea,
+} from '../types/drama';
 
 interface Stage1IdeasProps {
+  projectMode: ProjectMode;
   culturalStyle: CulturalStyle;
+  povCategory: PovCategory;
+  povAudioMode: PovAudioMode;
   customPremise: string;
   ideas: StoryIdea[];
   selectedIdeaIndex: number | null;
   isLoading: boolean;
   error: string | null;
   onChangeCulturalStyle: (style: CulturalStyle) => void;
+  onChangePovCategory: (category: PovCategory) => void;
+  onChangePovAudioMode: (audioMode: PovAudioMode) => void;
   onChangeCustomPremise: (val: string) => void;
   onGenerateIdeas: () => void;
   onSelectIdea: (index: number) => void;
@@ -34,19 +45,51 @@ const CULTURAL_OPTIONS: Array<{ value: CulturalStyle; label: string; hint: strin
   },
 ];
 
+const POV_CATEGORY_OPTIONS: Array<{ value: PovCategory; label: string; hint: string }> = [
+  {
+    value: 'daily-aesthetic',
+    label: 'Keseharian & Estetika',
+    hint: 'Rutinitas pagi, menyeduh kopi, perjalanan hujan & ASMR visual',
+  },
+  {
+    value: 'history-fantasy-profession',
+    label: 'Sejarah, Fantasi & Profesi',
+    hint: 'Era kerajaan, dunia sihir, koki, pilot, dokter, & profesi unik',
+  },
+  {
+    value: 'mixed-pov',
+    label: 'Campuran POV Kreatif',
+    hint: 'Perpaduan estetik harian dengan latar profesi, sejarah, atau fantasi',
+  },
+];
+
+const POV_AUDIO_OPTIONS: Array<{ value: PovAudioMode; label: string }> = [
+  { value: 'dialogue', label: 'Dialog Lawan Bicara' },
+  { value: 'inner-monologue', label: 'Monolog Batin' },
+  { value: 'silent-sfx', label: 'Tanpa Dialog (SFX)' },
+];
+
 export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
+  projectMode,
   culturalStyle,
+  povCategory,
+  povAudioMode,
   customPremise,
   ideas,
   selectedIdeaIndex,
   isLoading,
   error,
   onChangeCulturalStyle,
+  onChangePovCategory,
+  onChangePovAudioMode,
   onChangeCustomPremise,
   onGenerateIdeas,
   onSelectIdea,
   onProceedToScript,
 }) => {
+  const isPov = projectMode === 'pov';
+  const ActionIcon = isPov ? Eye : Clapperboard;
+
   return (
     <section aria-labelledby="stage1-heading" className="space-y-8">
       {/* Stage Header & Controls */}
@@ -54,18 +97,22 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-medium text-[#FB7185] tracking-wide">
-              Tahap 01 · Pencarian Ide Cerita
+              {isPov
+                ? 'Tahap 01 · Konsep Video POV Orang Pertama'
+                : 'Tahap 01 · Pencarian Ide Cerita'}
             </p>
             <h1
               id="stage1-heading"
               className="font-display text-2xl font-bold text-[#FAFAFA] sm:text-3xl text-balance"
             >
-              Buat 10 Ide Judul Drama Penuh Emosi &amp; Plot Twist
+              {isPov
+                ? 'Buat 10 Ide Video POV Sudut Pandang Orang Pertama'
+                : 'Buat 10 Ide Judul Drama Penuh Emosi & Plot Twist'}
             </h1>
             <p className="text-sm leading-relaxed text-[#A1A1AA]">
-              Pilih gaya drama Indonesia, China, atau campuran. Sistem akan merancang 10 konsep
-              cerita dengan konflik kuat, twist mengejutkan, dan ending yang memuaskan sebelum kamu
-              memilih satu untuk dijadikan naskah.
+              {isPov
+                ? 'Pilih kategori POV keseharian sinematik atau sejarah, fantasi, dan profesi unik beserta mode suaranya. Kamera bertindak sebagai mata tokoh utama untuk pengalaman imersif di Google Flow.'
+                : 'Pilih gaya drama Indonesia, China, atau campuran. Sistem akan merancang 10 konsep cerita dengan konflik kuat, twist mengejutkan, dan ending yang memuaskan sebelum kamu memilih satu untuk dijadikan naskah.'}
             </p>
           </div>
 
@@ -78,75 +125,165 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
             {isLoading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Merancang 10 Ide...</span>
+                <span>{isPov ? 'Merancang 10 Ide POV...' : 'Merancang 10 Ide...'}</span>
               </>
             ) : ideas.length > 0 ? (
               <>
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span>Buat Ulang 10 Ide</span>
+                <span>{isPov ? 'Buat Ulang 10 Ide POV' : 'Buat Ulang 10 Ide'}</span>
               </>
             ) : (
               <>
-                <Clapperboard className="h-4 w-4" aria-hidden="true" />
-                <span>Buat 10 Ide Drama</span>
+                <ActionIcon className="h-4 w-4" aria-hidden="true" />
+                <span>{isPov ? 'Buat 10 Ide POV' : 'Buat 10 Ide Drama'}</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Cultural Selector & Optional Custom Premise */}
-        <div className="mt-6 grid gap-5 border-t border-[#27272A] pt-6 lg:grid-cols-12">
-          <div className="lg:col-span-6 space-y-2">
-            <span className="block text-xs font-medium text-[#D4D4D8]">
-              Gaya Cerita Drama
-            </span>
-            <div
-              role="group"
-              aria-label="Pilih gaya cerita drama"
-              className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-            >
-              {CULTURAL_OPTIONS.map((opt) => {
-                const active = culturalStyle === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onChangeCulturalStyle(opt.value)}
-                    className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
-                      active
-                        ? 'border-[#E11D48] bg-[#E11D48]/12 text-[#FAFAFA]'
-                        : 'border-[#27272A] bg-[#09090B] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#FAFAFA]'
-                    }`}
-                  >
-                    <div className="text-xs font-semibold whitespace-nowrap truncate">
+        {/* Mode-Specific Controls */}
+        {isPov ? (
+          <div className="mt-6 space-y-5 border-t border-[#27272A] pt-6">
+            <div className="grid gap-5 lg:grid-cols-12">
+              <div className="lg:col-span-7 space-y-2">
+                <span className="block text-xs font-medium text-[#D4D4D8]">
+                  Kategori Video POV
+                </span>
+                <div
+                  role="group"
+                  aria-label="Pilih kategori video POV"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+                >
+                  {POV_CATEGORY_OPTIONS.map((opt) => {
+                    const active = povCategory === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => onChangePovCategory(opt.value)}
+                        className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
+                          active
+                            ? 'border-[#E11D48] bg-[#E11D48]/12 text-[#FAFAFA]'
+                            : 'border-[#27272A] bg-[#09090B] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#FAFAFA]'
+                        }`}
+                      >
+                        <div className="text-xs font-semibold whitespace-nowrap truncate">
+                          {opt.label}
+                        </div>
+                        <div className="mt-1 text-[11px] leading-snug text-[#71717A] line-clamp-2">
+                          {opt.hint}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 space-y-2">
+                <span className="block text-xs font-medium text-[#D4D4D8]">
+                  Pengaturan Suara &amp; Dialog POV
+                </span>
+                <div
+                  role="group"
+                  aria-label="Pilih pengaturan suara POV"
+                  className="flex flex-wrap items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] p-1"
+                >
+                  {POV_AUDIO_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => onChangePovAudioMode(opt.value)}
+                      className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                        povAudioMode === opt.value
+                          ? 'bg-[#27272A] text-[#FAFAFA]'
+                          : 'text-[#A1A1AA] hover:text-[#FAFAFA]'
+                      }`}
+                    >
                       {opt.label}
-                    </div>
-                    <div className="mt-1 text-[11px] leading-snug text-[#71717A] line-clamp-2">
-                      {opt.hint}
-                    </div>
-                  </button>
-                );
-              })}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#71717A]">
+                  {povAudioMode === 'dialogue'
+                    ? 'Lawan main menatap kamera dan berbicara langsung ke kamu.'
+                    : povAudioMode === 'inner-monologue'
+                    ? 'Narasi suara hati orang pertama berbahasa Indonesia.'
+                    : 'Murni aksi tangan, foley/ASMR tajam, dan musik tanpa dialog.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="custom-premise-input"
+                className="block text-xs font-medium text-[#D4D4D8]"
+              >
+                Tema atau Kata Kunci POV Khusus (Opsional)
+              </label>
+              <input
+                id="custom-premise-input"
+                type="text"
+                value={customPremise}
+                onChange={(e) => onChangeCustomPremise(e.target.value)}
+                placeholder="Contoh: Menjadi barista kedai kopi saat hujan sore, atau prajurit penjaga gerbang era Majapahit..."
+                className="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#52525B] focus:border-[#E11D48] focus:outline-none"
+              />
             </div>
           </div>
+        ) : (
+          <div className="mt-6 grid gap-5 border-t border-[#27272A] pt-6 lg:grid-cols-12">
+            <div className="lg:col-span-6 space-y-2">
+              <span className="block text-xs font-medium text-[#D4D4D8]">
+                Gaya Cerita Drama
+              </span>
+              <div
+                role="group"
+                aria-label="Pilih gaya cerita drama"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              >
+                {CULTURAL_OPTIONS.map((opt) => {
+                  const active = culturalStyle === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => onChangeCulturalStyle(opt.value)}
+                      className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-[#E11D48] ${
+                        active
+                          ? 'border-[#E11D48] bg-[#E11D48]/12 text-[#FAFAFA]'
+                          : 'border-[#27272A] bg-[#09090B] text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#FAFAFA]'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold whitespace-nowrap truncate">
+                        {opt.label}
+                      </div>
+                      <div className="mt-1 text-[11px] leading-snug text-[#71717A] line-clamp-2">
+                        {opt.hint}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          <div className="lg:col-span-6 space-y-2">
-            <label
-              htmlFor="custom-premise-input"
-              className="block text-xs font-medium text-[#D4D4D8]"
-            >
-              Tema atau Kata Kunci Khusus (Opsional)
-            </label>
-            <input
-              id="custom-premise-input"
-              type="text"
-              value={customPremise}
-              onChange={(e) => onChangeCustomPremise(e.target.value)}
-              placeholder="Contoh: Kurir paket yang ternyata pewaris grup properti, atau konflik mertua..."
-              className="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#52525B] focus:border-[#E11D48] focus:outline-none"
-            />
+            <div className="lg:col-span-6 space-y-2">
+              <label
+                htmlFor="custom-premise-input"
+                className="block text-xs font-medium text-[#D4D4D8]"
+              >
+                Tema atau Kata Kunci Khusus (Opsional)
+              </label>
+              <input
+                id="custom-premise-input"
+                type="text"
+                value={customPremise}
+                onChange={(e) => onChangeCustomPremise(e.target.value)}
+                placeholder="Contoh: Kurir paket yang ternyata pewaris grup properti, atau konflik mertua..."
+                className="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3.5 py-2.5 text-sm text-[#FAFAFA] placeholder:text-[#52525B] focus:border-[#E11D48] focus:outline-none"
+              />
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Error State */}
@@ -181,16 +318,16 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
       {/* Empty State */}
       {!isLoading && ideas.length === 0 && (
         <div className="rounded-xl border border-dashed border-[#27272A] bg-[#18181B]/50 px-6 py-14 text-center">
-          <Clapperboard
-            className="mx-auto h-8 w-8 text-[#71717A]"
-            aria-hidden="true"
-          />
+          <ActionIcon className="mx-auto h-8 w-8 text-[#71717A]" aria-hidden="true" />
           <h2 className="mt-3 font-display text-base font-semibold text-[#FAFAFA]">
-            Belum Ada Ide Cerita di Proyek Ini
+            {isPov
+              ? 'Belum Ada Konsep Video POV di Proyek Ini'
+              : 'Belum Ada Ide Cerita di Proyek Ini'}
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-[#A1A1AA]">
-            Pilih gaya cerita drama di atas lalu klik tombol Buat 10 Ide Drama untuk menghasilkan
-            10 pilihan alur yang siap dikembangkan menjadi naskah.
+            {isPov
+              ? 'Pilih kategori POV dan mode suara di atas, lalu klik tombol Buat 10 Ide POV untuk menghasilkan 10 skenario orang pertama siap produksi.'
+              : 'Pilih gaya cerita drama di atas lalu klik tombol Buat 10 Ide Drama untuk menghasilkan 10 pilihan alur yang siap dikembangkan menjadi naskah.'}
           </p>
         </div>
       )}
@@ -200,7 +337,9 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-display text-lg font-semibold text-[#FAFAFA]">
-              Pilih Satu Cerita Terbaik ({ideas.length} Ide Tersedia)
+              {isPov
+                ? `Pilih Satu Konsep POV Terbaik (${ideas.length} Ide Tersedia)`
+                : `Pilih Satu Cerita Terbaik (${ideas.length} Ide Tersedia)`}
             </h2>
             {selectedIdeaIndex !== null && (
               <button
@@ -208,7 +347,7 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
                 onClick={onProceedToScript}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#09090B] transition-colors hover:bg-[#E4E4E7] whitespace-nowrap shrink-0"
               >
-                <span>Lanjut ke Tahap 02: Alur &amp; Naskah</span>
+                <span>{isPov ? 'Lanjut ke Tahap 02: Naskah POV' : 'Lanjut ke Tahap 02: Alur & Naskah'}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
@@ -252,11 +391,15 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
 
                     <div className="mt-4 space-y-1.5 border-t border-[#27272A] pt-3 text-xs">
                       <p className="text-[#D4D4D8]">
-                        <span className="font-semibold text-[#FAFAFA]">Plot Twist: </span>
+                        <span className="font-semibold text-[#FAFAFA]">
+                          {isPov ? 'Klimaks / Kejutan: ' : 'Plot Twist: '}
+                        </span>
                         {idea.plotTwist}
                       </p>
                       <p className="text-[#A1A1AA]">
-                        <span className="font-semibold text-[#D4D4D8]">Ending: </span>
+                        <span className="font-semibold text-[#D4D4D8]">
+                          {isPov ? 'Nuansa Akhir: ' : 'Ending: '}
+                        </span>
                         {idea.endingMood}
                       </p>
                     </div>
@@ -275,10 +418,12 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
                       {isSelected ? (
                         <>
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Cerita Dipilih</span>
+                          <span>{isPov ? 'Konsep Dipilih' : 'Cerita Dipilih'}</span>
                         </>
                       ) : (
-                        <span>Pilih Cerita Nomor {idea.index}</span>
+                        <span>
+                          {isPov ? `Pilih Konsep Nomor ${idea.index}` : `Pilih Cerita Nomor ${idea.index}`}
+                        </span>
                       )}
                     </button>
 
@@ -288,7 +433,7 @@ export const Stage1Ideas: React.FC<Stage1IdeasProps> = ({
                         onClick={onProceedToScript}
                         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FB7185] hover:text-[#FDA4AF] whitespace-nowrap shrink-0"
                       >
-                        <span>Buat Naskah</span>
+                        <span>{isPov ? 'Susun Naskah POV' : 'Buat Naskah'}</span>
                         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     )}

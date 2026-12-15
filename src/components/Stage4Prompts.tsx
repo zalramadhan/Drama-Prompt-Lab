@@ -69,6 +69,7 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
   onGeneratePrompts,
   onUpdateScenePrompt,
 }) => {
+  const isPov = project.projectMode === 'pov';
   const [copiedScene, setCopiedScene] = useState<number | null>(null);
   const [copiedAll, setCopiedAll] = useState(false);
   const [copiedScriptFormat, setCopiedScriptFormat] = useState<'md' | 'txt' | null>(null);
@@ -118,7 +119,7 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
       const header = `=== SCENE ${String(s.sceneNumber).padStart(2, '0')} (${formatTime(s.startSec)}-${formatTime(s.endSec)} · ${s.beatType} · ${aspectRatio}) ===`;
       return `${header}\n${s.videoPrompt || '(Belum digenerate)'}\n`;
     });
-    const content = `DRAMATIK STUDIO — PROMPT VIDEO PACK\nJudul: ${projectTitle}\nRasio: ${aspectRatio} | Durasi per Scene: ${sceneDurationSec} detik\n\n${lines.join('\n')}`;
+    const content = `DRAMATIK STUDIO — PROMPT VIDEO ${isPov ? 'POV ' : ''}PACK\nJudul: ${projectTitle}\nRasio: ${aspectRatio} | Durasi per Scene: ${sceneDurationSec} detik\n\n${lines.join('\n')}`;
     downloadTextFile(
       content,
       `${toSafeFilenameSlug(projectTitle)}_prompts.txt`,
@@ -156,6 +157,13 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
   };
 
   const hasAnyPrompt = scenes.some((s) => Boolean(s.videoPrompt?.trim()));
+  const audioLabel = !isPov
+    ? 'Dialog Bahasa Indonesia:'
+    : project.povAudioMode === 'inner-monologue'
+    ? 'Monolog Batin (Bahasa Indonesia):'
+    : project.povAudioMode === 'silent-sfx'
+    ? 'Catatan Suara (Tanpa Dialog):'
+    : 'Dialog Lawan Bicara (Bahasa Indonesia):';
 
   return (
     <section aria-labelledby="stage4-heading" className="space-y-8">
@@ -164,18 +172,22 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-medium text-[#FB7185]">
-              Tahap 04 · Kotak Prompt Video (Maks. 850 Karakter)
+              {isPov
+                ? 'Tahap 04 · Kotak Prompt Video POV (Maks. 850 Karakter)'
+                : 'Tahap 04 · Kotak Prompt Video (Maks. 850 Karakter)'}
             </p>
             <h1
               id="stage4-heading"
               className="font-display text-2xl font-bold text-[#FAFAFA] sm:text-3xl text-balance"
             >
-              Prompt Video Tiap Scene Siap Salin ke Google Flow
+              {isPov
+                ? 'Prompt Video POV Tiap Scene Siap Salin ke Google Flow'
+                : 'Prompt Video Tiap Scene Siap Salin ke Google Flow'}
             </h1>
             <p className="text-sm leading-relaxed text-[#A1A1AA]">
-              Setiap kotak berisi gerakan karakter, ekspresi wajah, dialog Bahasa Indonesia,
-              pergerakan kamera, sound effect, dan musik dramatis dalam batas ketat 850 karakter.
-              Salin dan tempel langsung di{' '}
+              {isPov
+                ? 'Setiap kotak menjaga perspektif kamera mata pertama (first-person POV), gerakan tangan, ekspresi lawan main, mode suara pilihanmu, SFX, dan atmosfer dalam batas ketat 850 karakter. Salin dan tempel langsung di '
+                : 'Setiap kotak berisi gerakan karakter, ekspresi wajah, dialog Bahasa Indonesia, pergerakan kamera, sound effect, dan musik dramatis dalam batas ketat 850 karakter. Salin dan tempel langsung di '}
               <a
                 href="https://labs.google/fx/tools/flow"
                 target="_blank"
@@ -368,11 +380,12 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
         <div className="rounded-xl border border-dashed border-[#27272A] bg-[#18181B]/50 px-6 py-14 text-center">
           <Film className="mx-auto h-8 w-8 text-[#71717A]" aria-hidden="true" />
           <h2 className="mt-3 font-display text-base font-semibold text-[#FAFAFA]">
-            Siap Mengemas {scenes.length} Kotak Prompt Video (≤ 850 Karakter)
+            Siap Mengemas {scenes.length} Kotak Prompt Video {isPov ? 'POV ' : ''}(≤ 850 Karakter)
           </h2>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-[#A1A1AA]">
-            Klik tombol Buat Prompt Video di atas agar setiap scene otomatis dilengkapi konsistensi
-            karakter, lokasi, dialog Bahasa Indonesia, kamera, SFX, dan musik dramatis.
+            {isPov
+              ? 'Klik tombol Buat Prompt Video di atas agar setiap scene otomatis dikemas dalam perspektif kamera orang pertama lengkap dengan aksi tangan, lokasi, mode suara POV, dan SFX.'
+              : 'Klik tombol Buat Prompt Video di atas agar setiap scene otomatis dilengkapi konsistensi karakter, lokasi, dialog Bahasa Indonesia, kamera, SFX, dan musik dramatis.'}
           </p>
         </div>
       )}
@@ -459,7 +472,8 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
                               />
                             )}
                             <span className="text-[#E4E4E7] font-medium">
-                              Karakter: {ch.name}
+                              {isPov ? 'Lawan Main: ' : 'Karakter: '}
+                              {ch.name}
                             </span>
                           </div>
                         );
@@ -535,7 +549,7 @@ export const Stage4Prompts: React.FC<Stage4PromptsProps> = ({
                       PANDUAN SCENE · {aspectRatio} · {sceneDurationSec}s
                     </div>
                     <div>
-                      <div className="font-semibold text-[#D4D4D8]">Dialog Bahasa Indonesia:</div>
+                      <div className="font-semibold text-[#D4D4D8]">{audioLabel}</div>
                       <p className="mt-1 italic leading-relaxed text-[#FAFAFA]">
                         “{scene.dialogueIndo}”
                       </p>

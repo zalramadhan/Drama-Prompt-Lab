@@ -9,10 +9,11 @@ import {
   MapPin,
   User,
 } from 'lucide-react';
-import { AspectRatio, CharacterSpec, LocationSpec } from '../types/drama';
+import { AspectRatio, CharacterSpec, LocationSpec, ProjectMode } from '../types/drama';
 import { MediaAssetRecord } from '../lib/storage';
 
 interface Stage3AssetsProps {
+  projectMode: ProjectMode;
   projectTitle: string;
   characters: CharacterSpec[];
   locations: LocationSpec[];
@@ -26,6 +27,7 @@ interface Stage3AssetsProps {
 }
 
 export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
+  projectMode,
   projectTitle,
   characters,
   locations,
@@ -37,6 +39,7 @@ export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
   onUploadAsset,
   onProceedToPrompts,
 }) => {
+  const isPov = projectMode === 'pov';
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const handleCopy = async (id: string, text: string) => {
@@ -50,20 +53,21 @@ export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
   };
 
   const handleExportVisualPrompts = () => {
+    const charLabel = isPov ? 'LAWAN MAIN' : 'KARAKTER';
     const charLines = characters.map(
       (c, i) =>
-        `KARAKTER ${i + 1}: ${c.name} (${c.role})\nWajah & Fisik: ${c.ageAndAppearance}\nPakaian Konsisten: ${c.outfitConsistency}\nPrompt:\n${c.visualPrompt}\n`
+        `${charLabel} ${i + 1}: ${c.name} (${c.role})\nWajah & Fisik: ${c.ageAndAppearance}\nPakaian Konsisten: ${c.outfitConsistency}\nPrompt:\n${c.visualPrompt}\n`
     );
     const locLines = locations.map(
       (l, i) =>
         `LOKASI ${i + 1}: ${l.name} (${l.atmosphere})\nDetail: ${l.environmentDetails}\nPrompt:\n${l.visualPrompt}\n`
     );
-    const content = `DRAMATIK STUDIO — PROMPT KARAKTER & LOKASI\nJudul: ${projectTitle}\n\n=== KARAKTER (FULL BODY · KONSISTEN) ===\n${charLines.join('\n')}\n=== LOKASI (WIDE · TANPA MANUSIA) ===\n${locLines.join('\n')}`;
+    const content = `DRAMATIK STUDIO — PROMPT ${isPov ? 'LAWAN MAIN POV' : 'KARAKTER'} & LOKASI\nJudul: ${projectTitle}\n\n=== ${isPov ? 'LAWAN MAIN DI DEPAN KAMERA' : 'KARAKTER'} (FULL BODY · KONSISTEN) ===\n${charLines.length > 0 ? charLines.join('\n') : '(POV Solo — Tidak ada lawan main)\n'}\n=== LOKASI (WIDE · TANPA MANUSIA) ===\n${locLines.join('\n')}`;
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${projectTitle.toLowerCase().replace(/[^a-z0-9]+/gi, '_')}_karakter_lokasi.txt`;
+    link.download = `${projectTitle.toLowerCase().replace(/[^a-z0-9]+/gi, '_')}_${isPov ? 'lawan_main' : 'karakter'}_lokasi.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -77,18 +81,22 @@ export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-medium text-[#FB7185]">
-              Tahap 03 · Prompt Karakter &amp; Lokasi (Siap Pakai Google Flow)
+              {isPov
+                ? 'Tahap 03 · Prompt Lawan Main & Lokasi POV (Siap Pakai Google Flow)'
+                : 'Tahap 03 · Prompt Karakter & Lokasi (Siap Pakai Google Flow)'}
             </p>
             <h1
               id="stage3-heading"
               className="font-display text-2xl font-bold text-[#FAFAFA] sm:text-3xl text-balance"
             >
-              Prompt Referensi Karakter &amp; Lokasi Ultra-Realistic
+              {isPov
+                ? 'Prompt Referensi Lawan Main & Lokasi POV Ultra-Realistic'
+                : 'Prompt Referensi Karakter & Lokasi Ultra-Realistic'}
             </h1>
             <p className="text-sm leading-relaxed text-[#A1A1AA]">
-              Setiap karakter dipisahkan dengan deskripsi seluruh badan dan pakaian konsisten, dan
-              setiap lokasi dibuat luas tanpa manusia. Salin prompt di bawah untuk langsung
-              digunakan gratis di{' '}
+              {isPov
+                ? 'Setiap lawan main yang terlihat di depan lensa kamera dibuat full-body dengan pakaian konsisten, dan lokasi dibuat luas tanpa manusia. Salin prompt di bawah untuk dipakai gratis di '
+                : 'Setiap karakter dipisahkan dengan deskripsi seluruh badan dan pakaian konsisten, dan setiap lokasi dibuat luas tanpa manusia. Salin prompt di bawah untuk langsung digunakan gratis di '}
               <a
                 href="https://labs.google/fx/tools/flow"
                 target="_blank"
@@ -120,7 +128,9 @@ export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
               onClick={onProceedToPrompts}
               className="inline-flex items-center gap-2 rounded-lg bg-[#E11D48] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#BE123C] whitespace-nowrap shrink-0"
             >
-              <span>Lanjut ke Tahap 04: Prompt Video</span>
+              <span>
+                {isPov ? 'Lanjut ke Tahap 04: Prompt Video POV' : 'Lanjut ke Tahap 04: Prompt Video'}
+              </span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
@@ -136,12 +146,29 @@ export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
         </div>
       )}
 
-      {/* Characters Grid */}
+      {/* Characters / Counterparts Grid */}
       <div className="space-y-4">
         <h2 className="font-display text-lg font-semibold text-[#FAFAFA]">
-          01. Daftar Karakter ({characters.length}) — Full Body &amp; Wajah Realistis
+          {isPov
+            ? `01. Lawan Main di Depan Kamera (${characters.length}) — Full Body & Realistis`
+            : `01. Daftar Karakter (${characters.length}) — Full Body & Wajah Realistis`}
         </h2>
 
+        {characters.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#27272A] bg-[#18181B]/50 px-6 py-10 text-center">
+            <User className="mx-auto h-7 w-7 text-[#71717A]" aria-hidden="true" />
+            <h3 className="mt-2.5 font-display text-sm font-semibold text-[#FAFAFA]">
+              {isPov
+                ? 'Konsep POV Solo — Tidak Ada Lawan Main di Depan Kamera'
+                : 'Belum Ada Karakter Terdeteksi'}
+            </h3>
+            <p className="mx-auto mt-1 max-w-md text-xs text-[#A1A1AA]">
+              {isPov
+                ? 'Video POV ini berfokus pada pandangan mata pertama, gerakan tangan, atau eksplorasi ruang. Kamu bisa langsung memakai prompt lokasi di bawah dan lanjut ke Tahap 04.'
+                : 'Susun naskah di Tahap 02 untuk mengekstrak daftar karakter secara otomatis.'}
+            </p>
+          </div>
+        ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {characters.map((char) => {
             const media = char.imageAssetKey ? mediaMap[char.imageAssetKey] : undefined;
@@ -247,6 +274,7 @@ export const Stage3Assets: React.FC<Stage3AssetsProps> = ({
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Locations Grid */}

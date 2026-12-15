@@ -230,6 +230,26 @@ function culturalDirective(style: string): string {
   return 'Gaya Campuran Drama Indonesia & China (perpaduan ketegangan cepat, CEO/keluarga konglomerat ala C-Drama dengan kehangatan emosi, kultur, dan dialog khas Indonesia).';
 }
 
+function povCategoryDirective(category: string): string {
+  if (category === 'daily-aesthetic') {
+    return 'Kategori POV Keseharian & Estetika Sinematik (rutinitas pagi/malam yang tenang, menyeduh kopi, memasak ASMR visual, perjalanan kereta atau hujan, sudut kafe hangat, aktivitas hobi/seni, momen refleksi intim dari sudut pandang mata pertama).';
+  }
+  if (category === 'history-fantasy-profession') {
+    return 'Kategori POV Sejarah, Fantasi & Sudut Pandang Profesi (menjadi prajurit atau pengrajin era kerajaan Nusantara/klasik, penyihir/petualang dunia fantasi, koki dapur sibuk, pilot kokpit, dokter bedah, penyelam laut dalam, atau profesi unik yang imersif).';
+  }
+  return 'Kategori Campuran POV Kreatif (perpaduan momen keseharian sinematik yang memikat dengan latar profesi unik, nuansa sejarah, atau sentuhan fantasi imersif).';
+}
+
+function povAudioDirective(audioMode: string): string {
+  if (audioMode === 'inner-monologue') {
+    return 'Mode Suara: Monolog Batin (suara hati / voiceover orang pertama "aku" dalam Bahasa Indonesia yang intim dan puitis, tanpa dialog langsung dengan orang lain atau minim interaksi vokal eksternal).';
+  }
+  if (audioMode === 'silent-sfx') {
+    return 'Mode Suara: Tanpa Dialog (murni visual sudut pandang mata pertama, gerakan tangan, suara foley/ASMR tajam, napas atau langkah kaki, serta musik atmosferik tanpa ada ucapan/dialog).';
+  }
+  return 'Mode Suara: Dialog Lawan Bicara (tokoh lain menatap langsung ke lensa kamera dan berbicara kepada "kamu" dalam Bahasa Indonesia yang natural dan emosional).';
+}
+
 function enforceMaxChars(text: string, maxLen = 850): string {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (cleaned.length <= maxLen) return cleaned;
@@ -246,13 +266,36 @@ app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ ok: true });
 });
 
-// Stage 1: Generate 10 AI Drama Story Ideas
+// Stage 1: Generate 10 AI Drama or POV Story Ideas
 app.post('/api/drama/ideas', async (req: Request, res: Response) => {
   try {
-    const { culturalStyle = 'campuran', customPremise = '' } = req.body ?? {};
+    const {
+      projectMode = 'drama',
+      culturalStyle = 'campuran',
+      povCategory = 'daily-aesthetic',
+      povAudioMode = 'dialogue',
+      customPremise = '',
+    } = req.body ?? {};
     const ai = getGeminiClient();
+    const isPov = projectMode === 'pov';
 
-    const prompt = `Kamu adalah showrunner dan penulis naskah drama pendek viral terbaik.
+    const prompt = isPov
+      ? `Kamu adalah sutradara kreatif video POV (Point-of-View orang pertama) paling imersif.
+Buatkan tepat 10 ide konsep video POV sudut pandang mata pertama ("Kamu adalah...") yang sangat memikat, terasa nyata seolah penonton sendiri yang mengalaminya, memiliki detail sensori visual kuat, dan penutup yang berkesan.
+${povCategoryDirective(povCategory)}
+${povAudioDirective(povAudioMode)}
+${customPremise ? `Tema atau kata kunci khusus kreator: "${customPremise}".` : ''}
+
+Aturan untuk setiap ide:
+- 'title': Judul POV yang langsung memancing rasa penasaran (contoh mulai dengan "POV: Kamu...").
+- 'subgenre': Kategori atau suasana POV (misal: "POV Profesi · Dapur Fine Dining" atau "POV Estetik · Hujan Sore").
+- 'culturalTag': Penanda latar era/setting (misal: "Keseharian Modern", "Era Kerajaan", "Dunia Fantasi", "Kokpit Malam").
+- 'hook': Momen visual/sensori pertama saat kamera terbuka.
+- 'summary': Alur pengalaman orang pertama yang padat.
+- 'plotTwist': Momen klimaks, kejutan visual, atau titik balik pengalaman.
+- 'endingMood': Kesan akhir yang tertinggal pada penonton.
+Semua teks wajib dalam Bahasa Indonesia yang natural dan sinematik.`
+      : `Kamu adalah showrunner dan penulis naskah drama pendek viral terbaik.
 Buatkan tepat 10 ide judul drama AI yang sangat menarik, penuh emosi, memiliki konflik kuat, dan plot twist mengejutkan. Ending setiap cerita harus mengharukan atau membuat penonton merasa puas (satisfying karma/resolution).
 ${culturalDirective(culturalStyle)}
 ${customPremise ? `Tema atau permintaan khusus kreator: "${customPremise}".` : ''}
@@ -262,8 +305,9 @@ Sertakan ringkasan singkat yang padat namun menggigit untuk setiap cerita, hook 
     const ideas = await generateJsonWithFallback<Array<Record<string, unknown>>>(ai, {
       contents: prompt,
       config: {
-        systemInstruction:
-          'Output JSON array berisi tepat 10 objek ide cerita drama dengan nomor urut 1 sampai 10. Tulis padat dan menggigit: maksimal 1-2 kalimat per field. Jangan gunakan tanda kutip ganda mentah di dalam string. Bahasa Indonesia natural.',
+        systemInstruction: isPov
+          ? 'Output JSON array berisi tepat 10 objek ide video POV orang pertama dengan nomor urut 1 sampai 10. Tulis padat dan menggigit: maksimal 1-2 kalimat per field. Jangan gunakan tanda kutip ganda mentah di dalam string. Bahasa Indonesia natural.'
+          : 'Output JSON array berisi tepat 10 objek ide cerita drama dengan nomor urut 1 sampai 10. Tulis padat dan menggigit: maksimal 1-2 kalimat per field. Jangan gunakan tanda kutip ganda mentah di dalam string. Bahasa Indonesia natural.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.ARRAY,
@@ -307,8 +351,11 @@ Sertakan ringkasan singkat yang padat namun menggigit untuk setiap cerita, hook 
 app.post('/api/drama/script', async (req: Request, res: Response) => {
   try {
     const {
+      projectMode = 'drama',
       idea,
       culturalStyle = 'campuran',
+      povCategory = 'daily-aesthetic',
+      povAudioMode = 'dialogue',
       totalDurationSec = 90,
       sceneDurationSec = 10,
       aspectRatio = '9:16',
@@ -321,8 +368,36 @@ app.post('/api/drama/script', async (req: Request, res: Response) => {
 
     const sceneCount = Math.max(4, Math.round(Number(totalDurationSec) / Number(sceneDurationSec)));
     const ai = getGeminiClient();
+    const isPov = projectMode === 'pov';
 
-    const prompt = `Berdasarkan ide cerita berikut:
+    const povAudioRule =
+      povAudioMode === 'silent-sfx'
+        ? `3. ATURAN SUARA (TANPA DIALOG): Untuk field 'dialogueIndo' di setiap scene, isi tepat dengan "(Tanpa dialog — fokus aksi visual, ASMR & SFX)". Fokuskan deskripsi suara pada 'sfxAndMusic' secara sangat detail.`
+        : povAudioMode === 'inner-monologue'
+        ? `3. ATURAN SUARA (MONOLOG BATIN): Semua 'dialogueIndo' WAJIB berupa monolog batin / suara hati orang pertama ("Aku...") dalam Bahasa Indonesia yang intim, reflektif, dan pas diucapkan dalam ${sceneDurationSec} detik.`
+        : `3. ATURAN SUARA (DIALOG LAWAN BICARA): Semua 'dialogueIndo' WAJIB berupa ucapan Bahasa Indonesia dari lawan main yang menatap langsung ke lensa kamera (atau suara di sekitar tokoh utama) yang natural dan pas dalam ${sceneDurationSec} detik.`;
+
+    const prompt = isPov
+      ? `Berdasarkan konsep video POV berikut:
+Judul: ${idea.title}
+Subgenre: ${idea.subgenre}
+Hook: ${idea.hook}
+Ringkasan: ${idea.summary}
+Klimaks/Twist: ${idea.plotTwist}
+Akhir: ${idea.endingMood}
+${povCategoryDirective(povCategory)}
+${povAudioDirective(povAudioMode)}
+
+Buatkan naskah video POV SUDUT PANDANG ORANG PERTAMA (First-Person POV) berdurasi ${totalDurationSec} detik yang dibagi TEPAT menjadi ${sceneCount} scene berdurasi masing-masing ${sceneDurationSec} detik (rasio ${aspectRatio}).
+Aturan wajib:
+1. Perspektif WAJIB 100% First-Person Camera: kamera adalah MATA tokoh utama ("kamu"). Tampilkan aksi tangan/lengan tokoh utama masuk ke frame, menoleh, melangkah, memegang benda, atau melihat lawan main menatap langsung ke lensa kamera. DILARANG menampilkan wajah tokoh utama dari luar!
+2. Scene 1 wajib memiliki hook sensori & visual orang pertama yang langsung menghentikan scroll. Klimaks memuncak dan berakhir berkesan.
+${povAudioRule}
+4. Ekstrak daftar 'characters' HANYA untuk lawan main / tokoh yang terlihat di depan kamera (maksimal 4 tokoh). Jika konsep POV bersifat solo (misal rutinitas estetik sendirian, memasak, atau penjelajahan ruang tanpa orang lain), kembalikan 'characters' sebagai array kosong [].
+5. Ekstrak semua lokasi unik (1 sampai 5 lokasi).
+6. Untuk setiap lawan main (jika ada): tulis 'visualPrompt' dalam Bahasa Inggris bergaya ultra-realistic cinematic photography: sebutkan usia, fitur wajah realistis spesifik, gaya rambut, pakaian lengkap konsisten, tampak seluruh badan (full-body shot from head to toe), berdiri sendiri di latar studio polos netral tanpa orang lain.
+7. Untuk setiap lokasi: tulis 'visualPrompt' dalam Bahasa Inggris bergaya ultra-realistic cinematic wide-angle photography: tampilkan lingkungan secara luas, pencahayaan dramatis, tanpa ada satu pun manusia di dalam frame (completely empty, zero people, no humans).`
+      : `Berdasarkan ide cerita berikut:
 Judul: ${idea.title}
 Subgenre: ${idea.subgenre}
 Hook: ${idea.hook}
@@ -343,8 +418,9 @@ Aturan wajib:
     const parsed = await generateJsonWithFallback<Record<string, unknown>>(ai, {
       contents: prompt,
       config: {
-        systemInstruction:
-          'Keluarkan JSON valid berisi characters, locations, dan scenes dengan jumlah scene tepat sesuai durasi. Tulis padat (1-2 kalimat per field) agar JSON lengkap tidak terpotong. Semua dialog scene wajib Bahasa Indonesia, sedangkan visualPrompt karakter dan lokasi dalam Bahasa Inggris ultra-realistic cinematic.',
+        systemInstruction: isPov
+          ? 'Keluarkan JSON valid berisi characters (lawan main di depan kamera, boleh [] jika solo), locations, dan scenes bersudut pandang orang pertama (first-person POV) dengan jumlah scene tepat sesuai durasi. Tulis padat (1-2 kalimat per field). Bahasa Indonesia untuk naskah/dialog/monolog, Bahasa Inggris ultra-realistic cinematic untuk visualPrompt.'
+          : 'Keluarkan JSON valid berisi characters, locations, dan scenes dengan jumlah scene tepat sesuai durasi. Tulis padat (1-2 kalimat per field) agar JSON lengkap tidak terpotong. Semua dialog scene wajib Bahasa Indonesia, sedangkan visualPrompt karakter dan lokasi dalam Bahasa Inggris ultra-realistic cinematic.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -443,6 +519,8 @@ Aturan wajib:
 app.post('/api/drama/prompts', async (req: Request, res: Response) => {
   try {
     const {
+      projectMode = 'drama',
+      povAudioMode = 'dialogue',
       title = '',
       sceneDurationSec = 10,
       aspectRatio = '9:16',
@@ -457,6 +535,7 @@ app.post('/api/drama/prompts', async (req: Request, res: Response) => {
     }
 
     const ai = getGeminiClient();
+    const isPov = projectMode === 'pov';
 
     const chunkSize = 6;
     const allPrompts: Array<{ sceneNumber: number; videoPrompt: string }> = [];
@@ -464,6 +543,8 @@ app.post('/api/drama/prompts', async (req: Request, res: Response) => {
     for (let i = 0; i < scenes.length; i += chunkSize) {
       const sceneBatch = scenes.slice(i, i + chunkSize);
       const contextPayload = JSON.stringify({
+        projectMode,
+        povAudioMode: isPov ? povAudioMode : undefined,
         title,
         durationPerScene: `${sceneDurationSec} detik`,
         aspectRatio,
@@ -482,7 +563,25 @@ app.post('/api/drama/prompts', async (req: Request, res: Response) => {
         scenes: sceneBatch,
       });
 
-      const prompt = `Buat prompt video siap copy-paste untuk SETIAP scene di batch berikut.
+      const povAudioPromptRule =
+        povAudioMode === 'silent-sfx'
+          ? '3. ATURAN SUARA: Tanpa ucapan/dialog sama sekali (no spoken dialogue). Fokuskan pada suara foley/ASMR tajam, napas, langkah, atau lingkungan dan musik atmosferik.'
+          : povAudioMode === 'inner-monologue'
+          ? "3. ATURAN SUARA: Sertakan voiceover monolog batin Bahasa Indonesia (contoh: Voiceover batin: '...') + suara SFX detail + musik atmosferik."
+          : "3. ATURAN SUARA: Sertakan dialog Bahasa Indonesia dari lawan main yang menatap langsung ke lensa kamera (gunakan tanda kutip tunggal '...') + SFX + musik.";
+
+      const prompt = isPov
+        ? `Buat prompt video FIRST-PERSON POV siap copy-paste untuk SETIAP scene di batch berikut.
+Data naskah & referensi lawan main/lokasi:
+${contextPayload}
+
+Aturan KETAT untuk setiap 'videoPrompt':
+1. Panjang karakter WAJIB MAKSIMAL 850 KARAKTER (target ideal 680–820 karakter). DILARANG keras melebihi 850 karakter!
+2. WAJIB menjaga kamera sudut pandang orang pertama (First-person POV shot through protagonist's eyes, visible hands/arms/props entering foreground when acting, subtle natural handheld eye-level movement, NEVER showing the protagonist's own face).
+${povAudioPromptRule}
+4. Wajib mencantumkan referensi lokasi ([Ref Lokasi: Nama Tempat]) dan referensi lawan main ([Ref Lawan Main: Nama - pakaian konsisten]) HANYA jika ada lawan main di scene tersebut, beserta durasi (${sceneDurationSec}s) & rasio (${aspectRatio}).
+5. Gunakan gaya ultra-realistic immersive cinematic POV.`
+        : `Buat prompt video siap copy-paste untuk SETIAP scene di batch berikut.
 Data naskah & referensi karakter/lokasi:
 ${contextPayload}
 
@@ -498,8 +597,9 @@ Aturan KETAT untuk setiap 'videoPrompt':
       >(ai, {
         contents: prompt,
         config: {
-          systemInstruction:
-            'Output JSON array valid berisi sceneNumber dan videoPrompt. Pastikan setiap videoPrompt memiliki panjang <= 850 karakter dan selalu menyertakan dialog Bahasa Indonesia, gerakan karakter, ekspresi, kamera, SFX, musik, serta konsistensi wajah/pakaian.',
+          systemInstruction: isPov
+            ? 'Output JSON array valid berisi sceneNumber dan videoPrompt. Pastikan setiap videoPrompt memiliki panjang <= 850 karakter, strictly first-person POV camera (eye-level, hands in foreground, never external shot of protagonist), mematuhi aturan suara POV, dan mencantumkan referensi lokasi/lawan main.'
+            : 'Output JSON array valid berisi sceneNumber dan videoPrompt. Pastikan setiap videoPrompt memiliki panjang <= 850 karakter dan selalu menyertakan dialog Bahasa Indonesia, gerakan karakter, ekspresi, kamera, SFX, musik, serta konsistensi wajah/pakaian.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.ARRAY,

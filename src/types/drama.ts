@@ -1,4 +1,13 @@
+export type ProjectMode = 'drama' | 'pov';
+
 export type CulturalStyle = 'indonesia' | 'china' | 'campuran';
+
+export type PovCategory =
+  | 'daily-aesthetic'
+  | 'history-fantasy-profession'
+  | 'mixed-pov';
+
+export type PovAudioMode = 'dialogue' | 'inner-monologue' | 'silent-sfx';
 
 export type TotalDurationSec = 90 | 120 | 180;
 
@@ -58,8 +67,11 @@ export interface SceneSpec {
 
 export interface DramaProject {
   id: string;
+  projectMode: ProjectMode;
   title: string;
   culturalStyle: CulturalStyle;
+  povCategory: PovCategory;
+  povAudioMode: PovAudioMode;
   customPremise: string;
   activeStage: WorkflowStage;
   ideas: StoryIdea[];

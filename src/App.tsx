@@ -9,6 +9,9 @@ import {
   AspectRatio,
   CulturalStyle,
   DramaProject,
+  PovAudioMode,
+  PovCategory,
+  ProjectMode,
   SceneDurationSec,
   TotalDurationSec,
   WorkflowStage,
@@ -167,11 +170,52 @@ export default function App() {
   }, [activeProject.scenes.length, selectedIdea]);
 
   const handleNewProject = () => {
-    const nextNum = projects.length + 1;
-    const fresh = createEmptyProject(`Drama Pendek ${String(nextNum).padStart(2, '0')}`);
+    const mode = activeProject.projectMode;
+    const countForMode = projects.filter((p) => p.projectMode === mode).length + 1;
+    const prefix = mode === 'pov' ? 'Video POV' : 'Drama Pendek';
+    const fresh = createEmptyProject(
+      `${prefix} ${String(countForMode).padStart(2, '0')}`,
+      mode
+    );
     setProjects((prev) => [fresh, ...prev]);
     setActiveId(fresh.id);
     setStageError(null);
+  };
+
+  const handleSwitchMode = (targetMode: ProjectMode) => {
+    if (activeProject.projectMode === targetMode) return;
+    setStageError(null);
+
+    const isEmptyDraft =
+      activeProject.ideas.length === 0 && activeProject.scenes.length === 0;
+    if (isEmptyDraft) {
+      const countForMode = projects.filter((p) => p.projectMode === targetMode).length + 1;
+      const defaultTitle =
+        targetMode === 'pov'
+          ? `Video POV ${String(countForMode).padStart(2, '0')}`
+          : `Drama Pendek ${String(countForMode).padStart(2, '0')}`;
+      const isStillDefaultTitle =
+        /^(Proyek (Drama|Video POV) Baru|(Drama Pendek|Video POV) \d+)$/i.test(
+          activeProject.title.trim()
+        );
+      updateActiveProject((p) => ({
+        ...p,
+        projectMode: targetMode,
+        title: isStillDefaultTitle ? defaultTitle : p.title,
+      }));
+      return;
+    }
+
+    const existingInMode = projects.find((p) => p.projectMode === targetMode);
+    if (existingInMode) {
+      setActiveId(existingInMode.id);
+      return;
+    }
+
+    const prefix = targetMode === 'pov' ? 'Video POV' : 'Drama Pendek';
+    const fresh = createEmptyProject(`${prefix} 01`, targetMode);
+    setProjects((prev) => [fresh, ...prev]);
+    setActiveId(fresh.id);
   };
 
   const handleDeleteProject = async (id: string) => {
@@ -182,7 +226,7 @@ export default function App() {
     setProjects((prev) => {
       const filtered = prev.filter((p) => p.id !== id);
       if (filtered.length === 0) {
-        const fallback = createEmptyProject('Drama Pendek 01');
+        const fallback = createEmptyProject('Drama Pendek 01', 'drama');
         setActiveId(fallback.id);
         return [fallback];
       }
@@ -200,13 +244,16 @@ export default function App() {
     }
   };
 
-  // Stage 1: Generate 10 Ideas
+  // Stage 1: Generate 10 Ideas (Drama or POV)
   const handleGenerateIdeas = async () => {
     setStageError(null);
     setLoadingIdeas(true);
     try {
       const data = await postJson<{ ideas?: DramaProject['ideas'] }>('/api/drama/ideas', {
+        projectMode: activeProject.projectMode,
         culturalStyle: activeProject.culturalStyle,
+        povCategory: activeProject.povCategory,
+        povAudioMode: activeProject.povAudioMode,
         customPremise: activeProject.customPremise,
       });
       updateActiveProject((p) => ({
@@ -235,8 +282,11 @@ export default function App() {
         locations?: DramaProject['locations'];
         scenes?: DramaProject['scenes'];
       }>('/api/drama/script', {
+        projectMode: activeProject.projectMode,
         idea: selectedIdea,
         culturalStyle: activeProject.culturalStyle,
+        povCategory: activeProject.povCategory,
+        povAudioMode: activeProject.povAudioMode,
         totalDurationSec: activeProject.totalDurationSec,
         sceneDurationSec: activeProject.sceneDurationSec,
         aspectRatio: activeProject.aspectRatio,
@@ -310,6 +360,8 @@ export default function App() {
       const data = await postJson<{ prompts?: Array<{ sceneNumber: number; videoPrompt: string }> }>(
         '/api/drama/prompts',
         {
+          projectMode: activeProject.projectMode,
+          povAudioMode: activeProject.povAudioMode,
           title: activeProject.title,
           culturalStyle: activeProject.culturalStyle,
           sceneDurationSec: activeProject.sceneDurationSec,
@@ -353,6 +405,7 @@ export default function App() {
         projects={projects}
         maxUnlockedStage={maxUnlockedStage}
         onSelectStage={handleSelectStage}
+        onSwitchMode={handleSwitchMode}
         onRenameProject={(title) => updateActiveProject((p) => ({ ...p, title }))}
         onSwitchProject={(id) => {
           setActiveId(id);
@@ -364,7 +417,10 @@ export default function App() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         {activeProject.activeStage === 1 && (
           <Stage1Ideas
+            projectMode={activeProject.projectMode}
             culturalStyle={activeProject.culturalStyle}
+            povCategory={activeProject.povCategory}
+            povAudioMode={activeProject.povAudioMode}
             customPremise={activeProject.customPremise}
             ideas={activeProject.ideas}
             selectedIdeaIndex={activeProject.selectedIdeaIndex}
@@ -372,6 +428,12 @@ export default function App() {
             error={stageError}
             onChangeCulturalStyle={(style: CulturalStyle) =>
               updateActiveProject((p) => ({ ...p, culturalStyle: style }))
+            }
+            onChangePovCategory={(category: PovCategory) =>
+              updateActiveProject((p) => ({ ...p, povCategory: category }))
+            }
+            onChangePovAudioMode={(audioMode: PovAudioMode) =>
+              updateActiveProject((p) => ({ ...p, povAudioMode: audioMode }))
             }
             onChangeCustomPremise={(val: string) =>
               updateActiveProject((p) => ({ ...p, customPremise: val }))
@@ -409,6 +471,9 @@ export default function App() {
             onChangeAspectRatio={(val: AspectRatio) =>
               updateActiveProject((p) => ({ ...p, aspectRatio: val }))
             }
+            onChangePovAudioMode={(audioMode: PovAudioMode) =>
+              updateActiveProject((p) => ({ ...p, povAudioMode: audioMode }))
+            }
             onGenerateScript={handleGenerateScript}
             onUpdateDialogue={(sceneNumber: number, dialogueIndo: string) =>
               updateActiveProject((p) => ({
@@ -424,6 +489,7 @@ export default function App() {
 
         {activeProject.activeStage === 3 && (
           <Stage3Assets
+            projectMode={activeProject.projectMode}
             projectTitle={activeProject.title}
             characters={activeProject.characters}
             locations={activeProject.locations}
